@@ -1,0 +1,101 @@
+pipeline {
+    agent any
+
+    parameters {
+        string(name: 'BROWSER', defaultValue: 'chromium', description: 'Browser to run tests against')
+        string(name: 'TAG', defaultValue: '@smoke', description: 'Cucumber tag expression')
+        string(name: 'ENV', defaultValue: 'local', description: 'Environment to execute')
+        string(name: 'WORKERS', defaultValue: '1', description: 'Parallel workers')
+        booleanParam(name: 'RETRY', defaultValue: true, description: 'Retry failed tests')
+    }
+
+    environment {
+        NODE_ENV = 'ci'
+        BROWSER = "${params.BROWSER}"
+        CUCUMBER_TAGS = "${params.TAG}"
+        ENV = "${params.ENV}"
+        CUCUMBER_WORKERS = "${params.WORKERS}"
+        CUCUMBER_RETRY = params.RETRY ? '2' : '1'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                bat 'npm ci'
+            }
+        }
+
+        stage('Install Browsers') {
+            steps {
+                bat 'npx playwright install'
+            }
+        }
+
+        stage('Build') {
+            steps {
+                bat 'npm run build'
+            }
+        }
+
+        stage('Lint') {
+            steps {
+                bat 'npm run lint'
+            }
+        }
+
+        stage('Execute Tests') {
+            steps {
+                bat 'npm test'
+            }
+        }
+
+        stage('Generate Reports') {
+            steps {
+                bat 'npm run allure:generate'
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts(
+                artifacts: (
+                    'reports/**, allure-report/**, test-results/**, execution-summary/**, ' +
+                    'logs/**, screenshots/**, videos/**, traces/**'
+                ),
+                allowEmptyArchive: true
+            )
+            publishHTML([
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'reports',
+                reportFiles: 'cucumber-report.html',
+                reportName: 'Cucumber HTML Report'
+            ])
+            publishHTML([
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'allure-report',
+                reportFiles: 'index.html',
+                reportName: 'Allure Report'
+            ])
+        }
+        success {
+            echo 'Pipeline completed successfully.'
+        }
+        failure {
+            echo(
+                'Pipeline failed. Review archived reports, logs, screenshots, videos, traces, ' +
+                'and execution-summary artifacts for the first failing stage.'
+            )
+        }
+    }
+}

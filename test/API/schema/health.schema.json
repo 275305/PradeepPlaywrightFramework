@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["status", "service", "uptime"],
+  "properties": {
+    "status": { "type": "string" },
+    "service": { "type": "string" },
+    "uptime": { "type": "string" }
+  },
+  "additionalProperties": true
+}

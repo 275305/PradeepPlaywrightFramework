@@ -1,0 +1,66 @@
+trigger:
+    branches:
+        include:
+            - main
+
+pr:
+    branches:
+        include:
+            - main
+
+pool:
+    vmImage: 'ubuntu-latest'
+
+variables:
+    BROWSER: 'chromium'
+    HEADLESS: 'true'
+    ENV: 'local'
+    CUCUMBER_WORKERS: '1'
+    CUCUMBER_RETRY: '1'
+    VIDEO_ENABLED: 'false'
+    TRACE_ENABLED: 'true'
+
+steps:
+    - task: NodeTool@0
+      inputs:
+          versionSpec: '20.x'
+      displayName: Use Node.js
+
+    - script: npm ci
+      displayName: Install dependencies
+
+    - script: npx playwright install --with-deps
+      displayName: Install Playwright browsers
+
+    - script: npm run build
+      displayName: Build TypeScript
+
+    - script: npm run lint
+      displayName: Run lint
+
+    - script: npm test
+      displayName: Run tests
+
+    - script: npm run allure:generate
+      displayName: Generate Allure report
+
+    - task: PublishPipelineArtifact@1
+      inputs:
+          targetPath: 'reports'
+          artifact: 'reports'
+          publishLocation: 'pipeline'
+      condition: always()
+
+    - task: PublishPipelineArtifact@1
+      inputs:
+          targetPath: 'allure-report'
+          artifact: 'allure-report'
+          publishLocation: 'pipeline'
+      condition: always()
+
+    - task: PublishPipelineArtifact@1
+      inputs:
+          targetPath: 'execution-summary'
+          artifact: 'execution-summary'
+          publishLocation: 'pipeline'
+      condition: always()

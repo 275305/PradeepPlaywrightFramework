@@ -1,0 +1,50 @@
+trigger:
+    branches:
+        include:
+            - main
+
+pr:
+    branches:
+        include:
+            - main
+
+pool:
+    vmImage: 'ubuntu-latest'
+
+variables:
+    BROWSER: 'chromium'
+    HEADLESS: 'true'
+    ENV: 'local'
+    CUCUMBER_WORKERS: '1'
+    CUCUMBER_RETRY: '1'
+
+steps:
+    - task: NodeTool@0
+      inputs:
+          versionSpec: '20.x'
+      displayName: Use Node.js
+
+    - script: npm ci
+      displayName: Install dependencies
+
+    - script: npx playwright install --with-deps
+      displayName: Install Playwright browsers
+
+    - script: npm run build
+      displayName: Build TypeScript
+
+    - script: npm run lint
+      displayName: Run lint
+
+    - script: npm run smoke
+      displayName: Run smoke tests
+
+    - script: npm run allure:generate
+      displayName: Generate Allure report
+
+    - task: PublishPipelineArtifact@1
+      inputs:
+          targetPath: 'reports'
+          artifact: 'smoke-reports'
+          publishLocation: 'pipeline'
+      condition: always()
